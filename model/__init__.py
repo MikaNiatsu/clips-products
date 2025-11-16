@@ -1,0 +1,1 @@
+"""Paquete del modelo SQLAlchemy (Base, Product, engine)."""

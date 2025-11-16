@@ -1,0 +1,218 @@
+{% extends 'base.html' %}
+{% block title %}Productos{% endblock %}
+{% block content %}
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold text-orange-700">Productos</h1>
+    <div class="flex items-center gap-2">
+      {% if simulate_all %}
+        <span class="px-2 py-1 text-xs rounded bg-orange-100 text-orange-800">Financiación activada para todos</span>
+        <a href="{{ url_for('products.index') }}" class="px-4 py-2 rounded-md bg-gray-200 text-gray-800 hover:bg-gray-300">Quitar financiación</a>
+      {% else %}
+        <a href="{{ url_for('products.index', simulate_all=1) }}" class="px-4 py-2 rounded-md bg-orange-600 text-white hover:bg-orange-700">Activar financiación a todos</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if products|length == 0 %}
+    <div class="text-gray-600">No hay productos aún. Crea uno para comenzar.</div>
+  {% else %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+{% for p, res, simulated in products %}
+        <div class="bg-white shadow rounded-lg p-5 product-card cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg" data-product='{{ {
+          "name": p.name,
+          "sku": p.sku,
+          "image": (p.image_url if p.image_url else ("https://picsum.photos/seed/" ~ p.sku ~ "/1200/700")),
+          "final_price": res.final_price,
+          "base_price": p.base_price,
+          "actions": res.actions,
+          "discount": res.discount_applied,
+          "human_reasons": res.reasons,
+          "tech_reasons": res.tech_reasons,
+          "stock": p.stock,
+          "margin": p.margin_percent,
+          "lead_time": p.lead_time_days,
+          "visits": p.visits_day,
+          "sales": p.sales_day,
+          "financing": p.financing_requested,
+          "free_shipping": p.free_shipping,
+          "return_restricted": p.return_restricted,
+          "extended_warranty": p.extended_warranty
+        } | tojson }}'>
+          <img src="{{ p.image_url or ('https://picsum.photos/seed/' ~ p.sku ~ '/600/360') }}" alt="{{ p.name }}" class="w-full h-40 object-cover rounded-md mb-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h2 class="text-lg font-semibold">{{ p.name }}</h2>
+              <p class="text-sm text-gray-500">SKU: {{ p.sku }}</p>
+            </div>
+            <div class="text-right">
+              <div class="text-xl font-bold">{{ res.final_price | cop }}</div>
+              <div class="text-xs text-gray-500">Base: {{ p.base_price | cop }}</div>
+            </div>
+          </div>
+
+          
+
+          <div class="mt-4 grid grid-cols-2 gap-2 text-xs text-gray-600">
+            <div>Stock: <span class="font-medium">{{ p.stock }}</span></div>
+            <div>Margen: <span class="font-medium">{{ '%.1f'|format(p.margin_percent) }}%</span></div>
+            <div>Lead Time: <span class="font-medium">{{ p.lead_time_days }} días</span></div>
+            <div>Visitas/día: <span class="font-medium">{{ p.visits_day }}</span></div>
+            <div>Ventas/día: <span class="font-medium">{{ p.sales_day }}</span></div>
+            <div>Financiación: <span class="font-medium">{{ 'Sí' if p.financing_requested else 'No' }}</span></div>
+            <div>Envío gratis: <span class="font-medium">{{ 'Sí' if p.free_shipping else 'No' }}</span></div>
+            <div>Devolución restringida: <span class="font-medium">{{ 'Sí' if p.return_restricted else 'No' }}</span></div>
+            <div>Garantía extendida: <span class="font-medium">{{ 'Sí' if p.extended_warranty else 'No' }}</span></div>
+          </div>
+
+          <div class="mt-4 flex items-center gap-2">
+            <a href="{{ url_for('products.product_edit', id=p.id) }}" onclick="event.stopPropagation()" class="px-3 py-1 text-xs rounded bg-orange-600 text-white hover:bg-orange-700">Editar</a>
+            <form method="post" action="{{ url_for('products.product_delete', id=p.id) }}" onsubmit="event.stopPropagation();" data-confirm="¿Eliminar producto?">
+              <button class="px-3 py-1 text-xs rounded bg-red-600 text-white hover:bg-red-700">Eliminar</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    const modal = document.createElement('div');
+    modal.id = 'product-modal';
+    modal.className = 'fixed inset-0 z-50 hidden';
+    modal.innerHTML = `
+      <div id="m-backdrop" class="absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-200" data-close="1"></div>
+      <div id="m-panel" class="relative max-w-3xl mx-auto my-10 bg-white rounded-lg shadow-lg overflow-hidden transform transition-all duration-200 scale-95 opacity-0">
+        <img id="m-image" src="" alt="" class="w-full h-56 object-cover">
+        <div class="p-6">
+          <div class="flex items-start justify-between">
+            <div>
+              <h2 id="m-name" class="text-xl font-semibold"></h2>
+              <p id="m-sku" class="text-sm text-gray-500"></p>
+            </div>
+            <div class="text-right">
+              <div id="m-final" class="text-xl font-bold"></div>
+              <div id="m-base" class="text-xs text-gray-500"></div>
+            </div>
+          </div>
+          <div id="m-actions" class="mt-3 flex flex-wrap gap-2"></div>
+          <div class="mt-4">
+            <h3 class="text-sm font-medium text-gray-700">Explicación</h3>
+            <ul id="m-human" class="list-disc list-inside text-sm text-gray-700"></ul>
+            <h4 class="text-xs font-medium text-gray-500 mt-3">Reglas técnicas</h4>
+            <ul id="m-tech" class="list-disc list-inside text-xs text-gray-500"></ul>
+          </div>
+          <div id="m-metrics" class="mt-4 grid grid-cols-2 gap-2 text-xs text-gray-600"></div>
+          <div class="mt-4 text-right">
+            <button id="m-close" class="px-4 py-2 rounded bg-gray-200 text-gray-800 hover:bg-gray-300 transition-colors">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    function openModal(data){
+      document.getElementById('m-image').src = data.image;
+      document.getElementById('m-image').alt = data.name;
+      document.getElementById('m-name').textContent = data.name;
+      document.getElementById('m-sku').textContent = 'SKU: ' + data.sku;
+      function formatCOP(value){
+        try {
+          return 'COP ' + Number(value).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).replace(/\u00A0/g, ' ');
+        } catch(e) {
+          const n = Math.round(Number(value) || 0);
+          return 'COP $ ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+      }
+      document.getElementById('m-final').textContent = formatCOP(data.final_price);
+      document.getElementById('m-base').textContent = 'Base: ' + formatCOP(data.base_price);
+
+      const actionsEl = document.getElementById('m-actions');
+      actionsEl.innerHTML = '';
+      (data.actions || []).forEach(a => {
+        let span = document.createElement('span');
+        span.className = 'px-2 py-1 text-xs rounded';
+        if(a === 'increase'){ span.className += ' bg-orange-100 text-orange-800'; span.textContent = '↑ Precio'; }
+        else if(a === 'decrease'){ span.className += ' bg-cyan-100 text-cyan-800'; span.textContent = '↓ Precio'; }
+        actionsEl.appendChild(span);
+      });
+      if(data.discount){
+        const d = document.createElement('span');
+        d.className = 'px-2 py-1 text-xs rounded bg-green-100 text-green-800';
+        d.textContent = 'Descuento 5%';
+        actionsEl.appendChild(d);
+      } else {
+        const nd = document.createElement('span');
+        nd.className = 'px-2 py-1 text-xs rounded bg-red-100 text-red-700';
+        nd.textContent = 'Sin descuento';
+        actionsEl.appendChild(nd);
+      }
+
+      const humanEl = document.getElementById('m-human');
+      humanEl.innerHTML = '';
+      (data.human_reasons || []).forEach(r => {
+        const li = document.createElement('li');
+        li.textContent = r;
+        humanEl.appendChild(li);
+      });
+
+      const techEl = document.getElementById('m-tech');
+      techEl.innerHTML = '';
+      (data.tech_reasons || []).forEach(r => {
+        const li = document.createElement('li');
+        li.textContent = r;
+        techEl.appendChild(li);
+      });
+
+      const metricsEl = document.getElementById('m-metrics');
+      metricsEl.innerHTML = `
+        <div>Stock: <span class="font-medium">${data.stock}</span></div>
+        <div>Margen: <span class="font-medium">${Number(data.margin).toFixed(1)}%</span></div>
+        <div>Lead Time: <span class="font-medium">${data.lead_time} días</span></div>
+        <div>Visitas/día: <span class="font-medium">${data.visits}</span></div>
+        <div>Ventas/día: <span class="font-medium">${data.sales}</span></div>
+        <div>Financiación: <span class="font-medium">${data.financing ? 'Sí' : 'No'}</span></div>
+        <div>Envío gratis: <span class="font-medium">${data.free_shipping ? 'Sí' : 'No'}</span></div>
+        <div>Devolución restringida: <span class="font-medium">${data.return_restricted ? 'Sí' : 'No'}</span></div>
+        <div>Garantía extendida: <span class="font-medium">${data.extended_warranty ? 'Sí' : 'No'}</span></div>
+      `;
+
+      modal.classList.remove('hidden');
+      // animar entrada
+      const backdrop = document.getElementById('m-backdrop');
+      const panel = document.getElementById('m-panel');
+      requestAnimationFrame(() => {
+        backdrop.classList.add('opacity-100');
+        panel.classList.remove('scale-95','opacity-0');
+        panel.classList.add('scale-100','opacity-100');
+      });
+    }
+
+    document.querySelectorAll('.product-card').forEach(card => {
+      card.addEventListener('click', () => {
+        try {
+          const data = JSON.parse(card.dataset.product);
+          openModal(data);
+        } catch(e) {
+          console.error('Error abriendo modal', e);
+        }
+      });
+    });
+
+    function closeModal(){
+      const backdrop = document.getElementById('m-backdrop');
+      const panel = document.getElementById('m-panel');
+      backdrop.classList.remove('opacity-100');
+      panel.classList.remove('scale-100','opacity-100');
+      panel.classList.add('scale-95','opacity-0');
+      setTimeout(() => { modal.classList.add('hidden'); }, 200);
+    }
+    modal.addEventListener('click', (e) => {
+      if(e.target.dataset.close){ closeModal(); }
+    });
+    document.getElementById('m-close').addEventListener('click', () => closeModal());
+  })();
+</script>
+{% endblock %}

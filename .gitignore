@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtualenv
+venv/
+
+# Databases / local data
+data.db
+*.sqlite3
+
+# Uploads (runtime content)
+static/uploads/
+
+# Logs
+*.log
+
+# Editor/OS
+.DS_Store
+.vscode/

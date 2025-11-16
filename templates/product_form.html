@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar Producto' if product else 'Nuevo Producto' }}{% endblock %}
+{% block content %}
+  <h1 class="text-2xl font-bold mb-6">{{ 'Editar Producto' if product else 'Nuevo Producto' }}</h1>
+  <form method="post" action="{{ url_for('products.product_edit', id=product.id) if product else url_for('products.product_new') }}" enctype="multipart/form-data" class="space-y-6 max-w-3xl">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700">SKU</label>
+        <input name="sku" value="{{ product.sku if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Nombre</label>
+        <input name="name" value="{{ product.name if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Precio base</label>
+        <input type="number" step="0.01" name="base_price" value="{{ product.base_price if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Stock</label>
+        <input type="number" name="stock" value="{{ product.stock if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Margen (%)</label>
+        <input type="number" step="0.1" name="margin_percent" value="{{ product.margin_percent if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Lead time (días)</label>
+        <input type="number" name="lead_time_days" value="{{ product.lead_time_days if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Visitas/día</label>
+        <input type="number" name="visits_day" value="{{ product.visits_day if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Ventas/día</label>
+        <input type="number" name="sales_day" value="{{ product.sales_day if product else '' }}" required class="mt-1 w-full border rounded px-3 py-2" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700">Imagen del producto</label>
+      <div id="image-dropzone" class="mt-1 border-2 border-dashed rounded-md px-4 py-6 bg-orange-50/50 hover:bg-orange-50 transition-colors">
+        <div class="flex items-center gap-4">
+          <img id="image-preview" src="{{ product.image_url if product is defined and product.image_url else '' }}" class="w-24 h-24 object-cover rounded-md {{ '' if product is defined and product.image_url else 'hidden' }}" alt="Previsualización" />
+          <div>
+            <p id="image-instructions" class="text-sm text-gray-700">Arrastra y suelta aquí o haz clic para seleccionar.</p>
+            <p class="text-xs text-gray-500 mt-1">Formatos: JPG, PNG, WEBP. Máx 5MB.</p>
+            <p id="image-name" class="text-xs text-gray-500 mt-1"></p>
+            <p id="image-error" class="text-xs text-red-600 mt-1 hidden"></p>
+          </div>
+        </div>
+        <input id="image-input" type="file" name="image" accept="image/*" class="hidden" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <label class="inline-flex items-center gap-2">
+        <input type="checkbox" name="financing_requested" class="rounded" />
+        <span class="text-sm">Financiación</span>
+      </label>
+      <label class="inline-flex items-center gap-2">
+        <input type="checkbox" name="free_shipping" class="rounded" />
+        <span class="text-sm">Envío gratis</span>
+      </label>
+      <label class="inline-flex items-center gap-2">
+        <input type="checkbox" name="return_restricted" class="rounded" />
+        <span class="text-sm">Devolución restringida</span>
+      </label>
+      <label class="inline-flex items-center gap-2">
+        <input type="checkbox" name="extended_warranty" class="rounded" />
+        <span class="text-sm">Garantía extendida</span>
+      </label>
+    </div>
+
+    <div class="flex gap-3">
+      <button class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-700">{{ 'Actualizar' if product else 'Guardar' }}</button>
+      <a href="{{ url_for('products.index') }}" class="px-4 py-2 rounded bg-gray-200 text-gray-800 hover:bg-gray-300">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    const dropzone = document.getElementById('image-dropzone');
+    const input = document.getElementById('image-input');
+    const preview = document.getElementById('image-preview');
+    const nameEl = document.getElementById('image-name');
+    const errorEl = document.getElementById('image-error');
+
+    const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+    const ALLOWED = ['image/jpeg','image/png','image/webp'];
+
+    function setError(msg){
+      errorEl.textContent = msg;
+      errorEl.classList.remove('hidden');
+      dropzone.classList.remove('border-orange-300');
+      dropzone.classList.add('border-red-400','bg-red-50/50');
+    }
+    function clearError(){
+      errorEl.textContent = '';
+      errorEl.classList.add('hidden');
+      dropzone.classList.remove('border-red-400','bg-red-50/50');
+      dropzone.classList.add('border-orange-300');
+    }
+
+    function showPreview(file){
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        preview.src = e.target.result;
+        preview.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleFile(file){
+      clearError();
+      if(!file){ return; }
+      nameEl.textContent = `${file.name} · ${(file.size/1024/1024).toFixed(2)} MB`;
+      if(!ALLOWED.includes(file.type)){
+        setError('Tipo inválido. Usa JPG, PNG o WEBP.');
+        input.value = '';
+        preview.classList.add('hidden');
+        preview.src = '';
+        return;
+      }
+      if(file.size > MAX_SIZE){
+        setError('El archivo supera 5MB.');
+        input.value = '';
+        preview.classList.add('hidden');
+        preview.src = '';
+        return;
+      }
+      showPreview(file);
+    }
+
+    dropzone.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => handleFile(input.files[0]));
+
+    ['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.add('ring-2','ring-orange-300');
+    }));
+    ['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('ring-2','ring-orange-300');
+    }));
+    dropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if(files && files[0]){
+        input.files = files; // asignar al input
+        handleFile(files[0]);
+      }
+    });
+  })();
+</script>
+{% endblock %}

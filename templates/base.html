@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Ecommerce Dinámico{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-orange-50 text-gray-900">
+    <!-- Notificaciones fijas en la esquina superior izquierda -->
+    <div id="alerts-root" class="fixed top-4 left-4 z-50 space-y-2 pointer-events-none">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, msg in messages %}
+            <div role="alert" data-alert
+                 class="pointer-events-auto max-w-sm shadow-lg rounded-lg px-4 py-3 flex items-start gap-3 transition-all duration-300 opacity-0 -translate-x-2 backdrop-blur-sm ring-1 {% if category == 'success' %}bg-green-50 text-green-800 ring-green-200{% elif category == 'error' or category == 'danger' %}bg-red-50 text-red-800 ring-red-200{% else %}bg-orange-50 text-orange-800 ring-orange-200{% endif %}">
+              <div class="shrink-0">
+                {% if category == 'success' %}
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-green-600"><path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm4.3 7.3a1 1 0 00-1.4-1.4L11 11.8 9.1 9.9a1 1 0 10-1.4 1.4l2.5 2.5a1 1 0 001.4 0l4.7-4.5z" clip-rule="evenodd"/></svg>
+                {% elif category == 'error' or category == 'danger' %}
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-red-600"><path d="M11 7h2v6h-2V7zm0 8h2v2h-2v-2z"/><path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20z" clip-rule="evenodd"/></svg>
+                {% else %}
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-orange-600"><path d="M11 10h2v7h-2v-7zm0-3h2v2h-2V7z"/><path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20z" clip-rule="evenodd"/></svg>
+                {% endif %}
+              </div>
+              <span class="mt-0.5">{{ msg }}</span>
+              <button class="ml-auto text-xs px-2 py-0.5 rounded-full bg-white/70 text-gray-800 border border-gray-300 hover:bg-white hover:border-gray-400 hover:text-gray-900" data-close>Cerrar</button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    <script>
+      (function(){
+        const alerts = document.querySelectorAll('#alerts-root [data-alert]');
+        alerts.forEach(el => {
+          const closeBtn = el.querySelector('[data-close]');
+          function remove(){
+            el.classList.add('opacity-0');
+            setTimeout(() => el.remove(), 200);
+          }
+          if(closeBtn){ closeBtn.addEventListener('click', remove); }
+          // Animación de entrada
+          requestAnimationFrame(() => {
+            el.classList.add('opacity-100');
+            el.classList.remove('-translate-x-2');
+            el.classList.add('translate-x-0');
+          });
+          // Auto cierre en 10 segundos (10000 ms)
+          setTimeout(remove, 10000);
+        });
+
+        // Confirmación modal personalizada reutilizable
+        const confirmId = 'global-confirm-modal';
+        function ensureConfirm(){
+          if(document.getElementById(confirmId)) return;
+          const wrap = document.createElement('div');
+          wrap.id = confirmId;
+          wrap.className = 'fixed inset-0 z-[60] hidden';
+          wrap.innerHTML = `
+            <div data-close class='absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-200'></div>
+            <div class='relative max-w-sm mx-auto my-24 bg-white rounded-lg shadow-lg overflow-hidden transform transition-all duration-200 scale-95 opacity-0'>
+              <div class='p-5'>
+                <h3 class='text-lg font-semibold mb-2'>Confirmación</h3>
+                <p id='gc-message' class='text-sm text-gray-700'></p>
+                <div class='mt-4 flex justify-end gap-2'>
+                  <button id='gc-cancel' class='px-3 py-1.5 rounded bg-gray-200 text-gray-800 hover:bg-gray-300'>Cancelar</button>
+                  <button id='gc-accept' class='px-3 py-1.5 rounded bg-orange-600 text-white hover:bg-orange-700'>Aceptar</button>
+                </div>
+              </div>
+            </div>`;
+          document.body.appendChild(wrap);
+          const backdrop = wrap.querySelector('[data-close]');
+          const panel = wrap.querySelector('div.relative');
+          const cancel = wrap.querySelector('#gc-cancel');
+          function hide(){
+            backdrop.classList.remove('opacity-100');
+            panel.classList.remove('scale-100','opacity-100');
+            panel.classList.add('scale-95','opacity-0');
+            setTimeout(()=>wrap.classList.add('hidden'),200);
+          }
+          cancel.addEventListener('click', hide);
+          backdrop.addEventListener('click', hide);
+        }
+
+        function showConfirm(message, onAccept){
+          ensureConfirm();
+          const wrap = document.getElementById(confirmId);
+          const backdrop = wrap.querySelector('[data-close]');
+          const panel = wrap.querySelector('div.relative');
+          const accept = wrap.querySelector('#gc-accept');
+          const msgEl = wrap.querySelector('#gc-message');
+          msgEl.textContent = message || '¿Confirmar acción?';
+          wrap.classList.remove('hidden');
+          requestAnimationFrame(()=>{
+            backdrop.classList.add('opacity-100');
+            panel.classList.remove('scale-95','opacity-0');
+            panel.classList.add('scale-100','opacity-100');
+          });
+          const hide = () => {
+            backdrop.classList.remove('opacity-100');
+            panel.classList.remove('scale-100','opacity-100');
+            panel.classList.add('scale-95','opacity-0');
+            setTimeout(()=>wrap.classList.add('hidden'),200);
+          };
+          const handler = () => { try{ onAccept && onAccept(); } finally { accept.removeEventListener('click', handler); hide(); } };
+          accept.addEventListener('click', handler);
+        }
+
+        // Interceptar formularios con data-confirm
+        document.addEventListener('submit', (e) => {
+          const form = e.target.closest('form');
+          if(!form) return;
+          const msg = form.dataset.confirm;
+          if(msg){
+            e.preventDefault();
+            e.stopPropagation();
+            showConfirm(msg, () => form.submit());
+          }
+        }, true);
+
+        // Exponer utilidad global si se quiere usar manualmente
+        window.showConfirm = showConfirm;
+      })();
+    </script>
+    <nav class="bg-white border-b border-orange-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex h-16 items-center justify-between">
+          <div class="flex items-center">
+            <a href="{{ url_for('products.index') }}" class="text-xl font-semibold text-orange-700">Ecommerce Dinámico</a>
+          </div>
+          <div class="flex items-center gap-4">
+            <a href="{{ url_for('products.product_new') }}" class="px-4 py-2 rounded-md bg-orange-600 text-white hover:bg-orange-700">Nuevo Producto</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+  </body>
+  </html>
